@@ -123,12 +123,45 @@ function setupEventListeners() {
     document.getElementById('cancel-btn').addEventListener('click', handleCancel);
 }
 
-function checkExistingSession() {
+async function checkExistingSession() {
     const savedPatient = localStorage.getItem('clinicQueue_patient');
     if (savedPatient) {
-        currentPatient = JSON.parse(savedPatient);
-        showMainScreen();
-        loadPatientData();
+        const patient = JSON.parse(savedPatient);
+        try {
+            // Verify patient exists on server
+            const response = await fetch(`${API_BASE}/patients/${patient.id}`);
+            if (response.ok) {
+                currentPatient = await response.json();
+                // Update local storage in case details changed
+                localStorage.setItem('clinicQueue_patient', JSON.stringify(currentPatient));
+                showMainScreen();
+                loadPatientData();
+            } else {
+                console.log('Session invalid, logging out');
+                handleLogout();
+            }
+        } catch (error) {
+            console.error('Session check failed:', error);
+            // If network error, we might want to allow offline access if PWA
+            // But for now, if we can't reach server, we can't book anyway.
+            // To be safe against the FK error, we assume invalid if we can't verify, 
+            // OR we could check if error is specifically 404 in the response block above.
+            // If it's a network error, `fetch` throws.
+
+            // If it is a network error, we might still want to let them see the UI.
+            // But the error reported is foreign key constraint, which means they ARE connected.
+
+            // For robust offline support, we should distinguish between NetworkError and 404.
+            // Since we are fixing a specific bug where they ARE connected but ID is wrong:
+            // The 404 case is handled in `if (response.ok)`. 
+            // This catch block treats network errors. 
+            // We can trust the stored patient for offline view, but the foreign key error happens on POST.
+            // So, let's keep the offline capability:
+
+            currentPatient = patient;
+            showMainScreen();
+            loadPatientData();
+        }
     }
 }
 

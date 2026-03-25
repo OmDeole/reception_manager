@@ -21,10 +21,18 @@ router.post('/', (req, res) => {
             return res.status(400).json({ error: 'Can only book for today or tomorrow' });
         }
 
+
         // Check slot availability
         if (!slotService.isSlotAvailable(clinicId, date, timeSlot)) {
             return res.status(400).json({ error: 'This time slot is not available' });
         }
+
+        // Validate patient exists
+        const patientExists = db.prepare('SELECT 1 FROM patient WHERE id = ?').get(patientId);
+        if (!patientExists) {
+            return res.status(400).json({ error: 'Invalid patient ID. Please log in again.' });
+        }
+
 
         // Create appointment
         const result = db.prepare(`
